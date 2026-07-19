@@ -130,6 +130,7 @@ namespace ZeFlammenwerfer
 		public override void Notify_Equipped(Pawn pawn)
 		{
 			this.pawn = pawn;
+			Setup();
 			base.Notify_Equipped(pawn);
 		}
 
