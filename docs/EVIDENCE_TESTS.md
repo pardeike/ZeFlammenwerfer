@@ -70,3 +70,5 @@ Use this scenario to cover Ze Flammenwerfers created directly by RimWorld's equi
 6. Query errors after the recorded log sequence with `rimbridge/list_logs` and assert that no `ZeFlammenwerfer.Tick` exception was emitted.
 
 The setup tool deliberately destroys the target pawn's current equipment before adding the generated weapon. Run it only in a disposable validation session. Its `assemblyVersion` and `assemblyMvid` fields identify the exact mod binary under test, while the `*CompExists` fields distinguish a missing XML comp from a failure to initialize the mod's cached comp references.
+
+For the defensive cache-recovery path, call `zeflammenwerfer/run_equipment_cache_recovery_regression`. The companion tool loads the walkthrough save by default, equips a newly generated weapon, deliberately clears its cached `CompRefuelable` and `ZeFlameComp` references, and advances five paused equipment ticks. A successful result requires both caches and the owning pawn reference to be present afterward. Query new RimBridge errors around the call as a second assertion that the recovery did not emit a `ZeFlammenwerfer.Tick` exception.

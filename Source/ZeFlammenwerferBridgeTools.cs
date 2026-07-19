@@ -1080,6 +1080,123 @@ namespace ZeFlammenwerfer
 			};
 		}
 
+		[Tool("zeflammenwerfer/run_equipment_cache_recovery_regression", Description = "Load the prepared fixture if requested, equip a never-spawned Ze Flammenwerfer, clear its cached comp references, advance real equipment ticks, and assert that Tick repairs the caches without an exception.")]
+		public static async Task<object> RunEquipmentCacheRecoveryRegression(
+			IRimBridgeContext ctx,
+			CancellationToken cancellationToken,
+			[ToolParameter(Description = "When true, load the walkthrough save before running the destructive fixture.", Required = false, DefaultValue = true)] bool loadGame = true,
+			[ToolParameter(Description = "Save to load when loadGame is true.", Required = false, DefaultValue = "zeflammenwerfer walkthrough")] string saveName = "zeflammenwerfer walkthrough",
+			[ToolParameter(Description = "Stable pawn id such as Thing_Human776.", Required = false, DefaultValue = "Thing_Human776")] string pawnId = "Thing_Human776",
+			[ToolParameter(Description = "Paused deterministic equipment ticks to advance after clearing the caches.", Required = false, DefaultValue = 5)] int ticks = 5)
+		{
+			if (ctx == null)
+			{
+				return new
+				{
+					success = false,
+					error = "RimBridge SDK context was not injected."
+				};
+			}
+
+			object load = null;
+			if (loadGame)
+			{
+				var loadResult = await ctx.Tools.CallAsync("rimworld/load_game_ready", new
+				{
+					saveName,
+					readiness = "visual",
+					pauseIfNeeded = true,
+					timeoutMs = 120000
+				}, cancellationToken: cancellationToken);
+				load = loadResult.Result;
+				if (loadResult.Succeeded() == false)
+				{
+					return new
+					{
+						success = false,
+						error = "Loading the walkthrough save failed.",
+						load = loadResult
+					};
+				}
+			}
+
+			var pawn = FindPawn(pawnId);
+			if (pawn?.equipment == null)
+			{
+				return new
+				{
+					success = false,
+					error = pawn == null ? $"Pawn '{pawnId}' was not found on the current map." : $"{pawn.LabelShortCap} has no equipment tracker.",
+					load
+				};
+			}
+
+			pawn.equipment.DestroyAllEquipment();
+			var flamethrower = ThingMaker.MakeThing(Defs.ZeFlammenwerfer) as ZeFlammenwerfer;
+			if (flamethrower == null)
+			{
+				return new
+				{
+					success = false,
+					error = "ThingMaker did not create a Ze Flammenwerfer instance.",
+					load
+				};
+			}
+
+			pawn.equipment.AddEquipment(flamethrower);
+			var afterEquip = new
+			{
+				owningPawnCached = ReferenceEquals(flamethrower.pawn, pawn),
+				refuelableCached = flamethrower.refuelable != null,
+				flameCompCached = flamethrower.flameComp != null
+			};
+
+			flamethrower.refuelable = null;
+			flamethrower.flameComp = null;
+			var afterCacheClear = new
+			{
+				refuelableCached = flamethrower.refuelable != null,
+				flameCompCached = flamethrower.flameComp != null
+			};
+
+			ticks = Mathf.Clamp(ticks, 1, 60);
+			var tick = await ctx.Game.StepTicksAsync(ticks, new RimBridgeTickOptions
+			{
+				TimeoutMs = 10000,
+				PauseFirst = true
+			}, cancellationToken: cancellationToken);
+
+			var afterTick = new
+			{
+				owningPawnCached = ReferenceEquals(flamethrower.pawn, pawn),
+				refuelableCached = flamethrower.refuelable != null,
+				flameCompCached = flamethrower.flameComp != null
+			};
+			var recovered = tick.Success
+				&& afterTick.owningPawnCached
+				&& afterTick.refuelableCached
+				&& afterTick.flameCompCached;
+
+			return new
+			{
+				success = recovered,
+				message = recovered
+					? "Equipment Tick restored both cached comp references."
+					: "Equipment Tick did not restore the expected cached comp references.",
+				pawn = pawn.LabelShort,
+				pawnId = StableThingId(pawn),
+				weaponId = StableThingId(flamethrower),
+				weaponSpawned = flamethrower.Spawned,
+				afterEquip,
+				afterCacheClear,
+				afterTick,
+				tick,
+				load,
+				assemblyVersion = typeof(ZeFlammenwerfer).Assembly.GetName().Version?.ToString(),
+				assemblyMvid = typeof(ZeFlammenwerfer).Module.ModuleVersionId.ToString("N")
+			};
+		}
+
 		[Tool("zeflammenwerfer/get_render_state", Description = "Read Ze Flammenwerfer pawn/equipment render state including aim vector, tank/pipe curves, particles, active flames, and fuel.")]
 		public static object GetRenderState([ToolParameter(Description = "Optional stable pawn id such as Thing_Human776.", Required = false, DefaultValue = null)] string pawnId = null)
 		{

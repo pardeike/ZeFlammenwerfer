@@ -47,6 +47,8 @@ namespace ZeFlammenwerfer
 		public override void Tick()
 		{
 			base.Tick();
+			if (EnsureSetupForTick() == false)
+				return;
 			TryRestoreVisualAfterLoad();
 			if (CanFireNow == false)
 			{
@@ -84,6 +86,18 @@ namespace ZeFlammenwerfer
 				flameComp.Update(from + 1.75f * startOffset, to);
 				FlameDangerTracker.Update(pawn, currentTarget);
 			}
+		}
+
+		bool EnsureSetupForTick()
+		{
+			if (refuelable == null || flameComp == null)
+				Setup();
+			if (flameComp != null)
+				return true;
+
+			ClearManualTargetVisuals();
+			Log.ErrorOnce($"[ZeFlammenwerfer] {ThingID} cannot tick because its required ZeFlameComp is missing after setup.", 1837461779);
+			return false;
 		}
 
 		public override void ExposeData()
