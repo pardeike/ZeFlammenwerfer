@@ -44,8 +44,6 @@ For ordinary source-only development commits, restore generated assemblies befor
 
 ## Steam Workshop
 
-This mod has not been published to Steam Workshop yet. Do not add `About/PublishedFileId.txt` by hand.
+The Steam Workshop item is [3751993368](https://steamcommunity.com/sharedfiles/filedetails/?id=3751993368). `About/PublishedFileId.txt` is the permanent item id returned by the first SteamWorkshopAgent publish.
 
-For the first Steam upload, use the SteamWorkshopAgent `new-mod` flow after the GitHub release artifact is ready. That first publish should create the Workshop item and add `About/PublishedFileId.txt`; commit that file afterward as the permanent Workshop id.
-
-After the first publish, future Steam updates should use the normal release publish path against the existing `PublishedFileId.txt`.
+Future Steam updates should use the normal release publish path against the existing `PublishedFileId.txt`. Do not replace or regenerate that id.
