@@ -57,3 +57,16 @@ var tick = await ctx.Game.StepTicksAsync(estimatedTicks, new RimBridgeTickOption
 ```
 
 `ctx.Game.StepTicksAsync` advances the paused game through real Unity update frames, so particle systems and collision callbacks run through realistic behavior instead of being inspected as static state.
+
+## Generated Equipment Tick Regression
+
+Use this scenario to cover Ze Flammenwerfers created directly by RimWorld's equipment generation path, such as weapons assigned to traders and world pawns. Unlike a ground-spawned weapon, the fixture weapon has never received `SpawnSetup` before it is equipped.
+
+1. Start RimWorld through GABS with only Harmony, RimBridgeServer, Core, and Ze Flammenwerfer active.
+2. Load `zeflammenwerfer walkthrough` and record the latest RimBridge log sequence.
+3. Call `zeflammenwerfer/setup_generated_equipment_tick_fixture` with `pawnId` set to `Thing_Human776` (Rocha).
+4. Assert that `weaponSpawned` is `false`, `owningPawnCached` is `true`, and both `refuelableCached` and `flameCompCached` are `true`.
+5. Advance five paused game ticks with `rimworld/step_game_ticks`.
+6. Query errors after the recorded log sequence with `rimbridge/list_logs` and assert that no `ZeFlammenwerfer.Tick` exception was emitted.
+
+The setup tool deliberately destroys the target pawn's current equipment before adding the generated weapon. Run it only in a disposable validation session. Its `assemblyVersion` and `assemblyMvid` fields identify the exact mod binary under test, while the `*CompExists` fields distinguish a missing XML comp from a failure to initialize the mod's cached comp references.

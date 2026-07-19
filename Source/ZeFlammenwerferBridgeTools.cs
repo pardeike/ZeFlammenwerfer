@@ -1029,6 +1029,57 @@ namespace ZeFlammenwerfer
 			};
 		}
 
+		[Tool("zeflammenwerfer/setup_generated_equipment_tick_fixture", Description = "Replace one pawn's equipment with a newly generated, never-spawned Ze Flammenwerfer and report its cached comps. This reproduces trader/world-pawn equipment initialization before advancing ticks.")]
+		public static object SetupGeneratedEquipmentTickFixture(
+			[ToolParameter(Description = "Optional stable pawn id such as Thing_Human776. Defaults to the selected pawn.", Required = false, DefaultValue = null)] string pawnId = null)
+		{
+			var pawn = FindPawn(pawnId);
+			if (pawn == null)
+			{
+				return new
+				{
+					success = false,
+					error = "No matching spawned pawn was found on the current map."
+				};
+			}
+			if (pawn.equipment == null)
+			{
+				return new
+				{
+					success = false,
+					error = $"{pawn.LabelShortCap} has no equipment tracker."
+				};
+			}
+
+			pawn.equipment.DestroyAllEquipment();
+			var flamethrower = ThingMaker.MakeThing(Defs.ZeFlammenwerfer) as ZeFlammenwerfer;
+			if (flamethrower == null)
+			{
+				return new
+				{
+					success = false,
+					error = "ThingMaker did not create a Ze Flammenwerfer instance."
+				};
+			}
+
+			pawn.equipment.AddEquipment(flamethrower);
+			return new
+			{
+				success = true,
+				pawn = pawn.LabelShort,
+				pawnId = StableThingId(pawn),
+				weaponId = StableThingId(flamethrower),
+				weaponSpawned = flamethrower.Spawned,
+				owningPawnCached = ReferenceEquals(flamethrower.pawn, pawn),
+				refuelableCompExists = flamethrower.TryGetComp<CompRefuelable>() != null,
+				flameCompExists = flamethrower.TryGetComp<ZeFlameComp>() != null,
+				refuelableCached = flamethrower.refuelable != null,
+				flameCompCached = flamethrower.flameComp != null,
+				assemblyVersion = typeof(ZeFlammenwerfer).Assembly.GetName().Version?.ToString(),
+				assemblyMvid = typeof(ZeFlammenwerfer).Module.ModuleVersionId.ToString("N")
+			};
+		}
+
 		[Tool("zeflammenwerfer/get_render_state", Description = "Read Ze Flammenwerfer pawn/equipment render state including aim vector, tank/pipe curves, particles, active flames, and fuel.")]
 		public static object GetRenderState([ToolParameter(Description = "Optional stable pawn id such as Thing_Human776.", Required = false, DefaultValue = null)] string pawnId = null)
 		{
