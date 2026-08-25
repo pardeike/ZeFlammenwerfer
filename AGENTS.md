@@ -27,6 +27,6 @@ Start here before making non-trivial changes:
 
 ## Commit Policy
 
-- Normal development commits should usually be source-only. Restore generated assemblies before committing unless the user asks for a release/version-bump commit.
-- Release/version-bump commits are the exception: include DLLs and metadata from the one final tested Release build. Do not rebuild after that validation gate; a rebuild creates a new candidate that must be tested again.
+- Normal development commits should usually be source-only. Restore generated assemblies before committing unless the commit changes a dependency consumed by a tracked runtime DLL; that dependency-coherence commit includes the complete affected dependent DLL set from one validated build.
+- The final tested release commit includes DLLs and metadata from its frozen candidate. A version bump or `Configuration=Release` build alone does not make a commit release-like. Do not rebuild after the validation gate; a rebuild creates a new candidate that must be tested again.
 - Do not use `.gitignore` or `git update-index --skip-worktree` as a shared policy for generated DLLs. They are tracked files and release commits must remain able to update them intentionally.

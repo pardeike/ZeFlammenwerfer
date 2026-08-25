@@ -50,7 +50,10 @@ folder for validation. The frozen public candidate excludes them with
 `BuildBridgeTools=false`; companion tools are not part of the GitHub ZIP or
 Steam content.
 
-For ordinary source-only development commits, restore generated assemblies before committing unless the commit is intentionally release-related.
+For ordinary source-only development commits, restore generated assemblies
+before committing. If the same non-release commit changes a dependency consumed
+by a tracked runtime DLL, include the complete affected dependent DLL set from
+one validated build instead.
 
 ## Steam Workshop
 
