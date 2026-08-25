@@ -1,28 +1,21 @@
 # Release Flow
 
+The shared `steam-mods` release contract is authoritative. Ze Flammenwerfer's
+local exception is only that all three Unity bundles must be finalized before
+the mod's final Release build. That build produces the deployed/tested folder
+and ZIP; GitHub and Steam publish those exact artifacts without rebuilding.
+
 ## GitHub Release
 
-The GitHub release workflow is `.github/workflows/release-mod.yml`.
-
-It runs on the default branch when `Directory.Build.props` changes, and it can also be started manually from GitHub Actions. The workflow:
-
-- reads `ModFileName` and `ModVersion` from `Directory.Build.props`.
-- builds `Source/ZeFlammenwerfer.csproj` in Release configuration.
-- stages the mod through the project `CopyToRimworld` target.
-- creates or verifies tag `v<ModVersion>`.
-- creates a GitHub release if needed.
-- uploads `dist/ZeFlammenwerfer.zip`.
+`.github/workflows/release-mod.yml` owns tag/release automation, not artifact
+creation. Before dispatch or an automatic version-triggered run, verify that
+the checked-in workflow does not compile, stage, repackage, or clobber the
+frozen locally tested `ZeFlammenwerfer.zip`. If it still contains a rebuild
+path, migrate or bypass that path before pushing the version commit.
 
 `.github/workflows/main.yml` moves the `latest` tag when a GitHub release is published. `About/Manifest.xml` points its `manifestUri` at that `latest` tag.
 
 ## Release Prep
-
-For a normal release:
-
-```bash
-./scripts/build-quiet.sh -c Release /p:RIMWORLD_MOD_DIR=
-git diff --check
-```
 
 If asset bundles changed, rebuild them before the release commit:
 
@@ -30,7 +23,21 @@ If asset bundles changed, rebuild them before the release commit:
 ./scripts/build-assetbundles.sh --full
 ```
 
-When publishing a new version, update `ModVersion` in `Directory.Build.props`, run a Release build, and include the generated release artifacts that intentionally changed:
+When publishing a new version:
+
+1. Capture the release notes and update `ModVersion` in
+   `Directory.Build.props`.
+2. Rebuild all three Unity bundles first when their sources changed.
+3. Run the repository's final Release build with the exact deployment target;
+   it must produce the deployed mod and `ZeFlammenwerfer.zip` together.
+4. Run the required automated, package, and live tests against those deployed
+   files, then record/freeze the ZIP and runtime hashes.
+5. Commit and push the source, metadata, and tracked output below without
+   rebuilding.
+6. Upload that exact frozen ZIP to GitHub and publish the matching deployed
+   folder to Steam.
+
+Include the generated release artifacts that intentionally changed:
 
 - `Directory.Build.props`
 - `About/About.xml`
@@ -38,7 +45,10 @@ When publishing a new version, update `ModVersion` in `Directory.Build.props`, r
 - `1.6/Assemblies/ZeFlammenwerfer.dll`
 - `Resources/flamethrower-*`, if asset bundles changed
 
-RimBridge companion tools are deployed locally to the global `BridgeTools` folder for validation. GitHub and Steam release builds pass `BuildBridgeTools=false`; companion tools are not part of the release zip.
+RimBridge companion tools are deployed locally to the global `BridgeTools`
+folder for validation. The frozen public candidate excludes them with
+`BuildBridgeTools=false`; companion tools are not part of the GitHub ZIP or
+Steam content.
 
 For ordinary source-only development commits, restore generated assemblies before committing unless the commit is intentionally release-related.
 
@@ -46,4 +56,6 @@ For ordinary source-only development commits, restore generated assemblies befor
 
 The Steam Workshop item is [3751993368](https://steamcommunity.com/sharedfiles/filedetails/?id=3751993368). `About/PublishedFileId.txt` is the permanent item id returned by the first SteamWorkshopAgent publish.
 
-Future Steam updates should use the normal release publish path against the existing `PublishedFileId.txt`. Do not replace or regenerate that id.
+Future Steam updates should publish the frozen deployed folder against the
+existing `PublishedFileId.txt`, without a detached-tag or publisher rebuild. Do
+not replace or regenerate that id.
