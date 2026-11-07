@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SAVE_NAME="zeflammenwerfer walkthrough"
 SAVE_FIXTURE="$ROOT/Originals/${SAVE_NAME}.rws"
-SAVE_DIR="${RIMWORLD_SAVE_DIR:-/Users/ap/Documents/OlderRimWorlds/RimWorldMac1.6-UserData/Saves}"
+SAVE_DIR="${RIMWORLD_SAVE_DIR:-/Users/ap/Library/Application Support/OlderRimWorlds/RimWorldMac1.6-UserData/Saves}"
 SAVE_TARGET="$SAVE_DIR/${SAVE_NAME}.rws"
 
 if [[ ! -f "$SAVE_FIXTURE" ]]; then

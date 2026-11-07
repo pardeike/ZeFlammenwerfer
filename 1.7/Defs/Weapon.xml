@@ -1,0 +1,125 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+
+	<ThingDef ParentName="BaseHumanMakeableGun">
+		<defName>ZeFlammenwerfer</defName>
+		<thingClass>ZeFlammenwerfer.ZeFlammenwerfer</thingClass>
+		<label>Ze Flammenwerfer</label>
+		<description>Ze Flammenwerfer is a dangerous killing machine for colonists who prefer their problems on fire. Better-quality weapons hold more fuel, skilled shooters waste less per burst, and refueling uses Chemfuel; the carrier can do it themselves, or another colonist can help.</description>
+		<graphicData>
+			<texPath>ZeFlammenwerfer</texPath>
+			<graphicClass>Graphic_Single</graphicClass>
+		</graphicData>
+		<equippedAngleOffset>45</equippedAngleOffset>
+		<generateCommonality>0.4</generateCommonality>
+		<statBases>
+			<WorkToMake>22000</WorkToMake>
+			<Mass>3.4</Mass>
+			<AccuracyTouch>0.8</AccuracyTouch>
+			<AccuracyShort>0.4</AccuracyShort>
+			<AccuracyMedium>0.1</AccuracyMedium>
+			<AccuracyLong>0.01</AccuracyLong>
+			<RangedWeapon_Cooldown>0</RangedWeapon_Cooldown>
+		</statBases>
+		<recipeMaker>
+			<recipeUsers Inherit="False">
+				<li>FabricationBench</li>
+			</recipeUsers>
+			<researchPrerequisite>GasOperation</researchPrerequisite>
+			<skillRequirements>
+				<Crafting>6</Crafting>
+			</skillRequirements>
+			<displayPriority>100</displayPriority>
+		</recipeMaker>
+		<costList>
+			<Steel>100</Steel>
+			<ComponentIndustrial>6</ComponentIndustrial>
+		</costList>
+		<comps>
+			<li Class="ZeFlammenwerfer.ZeFlameCompProps">
+				<minimumFuelCapacity>50</minimumFuelCapacity>
+				<maximumFuelCapacity>1000</maximumFuelCapacity>
+				<minimumFuelConsumption>1</minimumFuelConsumption>
+				<maximumFuelConsumption>20</maximumFuelConsumption>
+				<minimumRefuelDurationTicks>60</minimumRefuelDurationTicks>
+				<maximumRefuelDurationTicks>240</maximumRefuelDurationTicks>
+			</li>
+			<li Class="CompProperties_Refuelable">
+				<fuelLabel>Fuel</fuelLabel>
+				<fuelGizmoLabel>Fuel</fuelGizmoLabel>
+				<outOfFuelMessage>Needs fuel</outOfFuelMessage>
+				<fuelFilter>
+					<thingDefs>
+						<li>Chemfuel</li>
+					</thingDefs>
+				</fuelFilter>
+				<fuelCapacity>100.0</fuelCapacity>
+				<initialConfigurableTargetFuelLevel>1000</initialConfigurableTargetFuelLevel>
+				<fuelConsumptionRate>5</fuelConsumptionRate>
+				<fuelMultiplier>10</fuelMultiplier>
+				<consumeFuelOnlyWhenUsed>true</consumeFuelOnlyWhenUsed>
+				<showFuelGizmo>true</showFuelGizmo>
+				<minimumFueledThreshold>1</minimumFueledThreshold>
+				<factorByDifficulty>true</factorByDifficulty>
+				<showAllowAutoRefuelToggle>true</showAllowAutoRefuelToggle>
+				<targetFuelLevelConfigurable>true</targetFuelLevelConfigurable>
+				<drawOutOfFuelOverlay>false</drawOutOfFuelOverlay>
+				<fuelIconPath>Things/Item/Resource/Chemfuel</fuelIconPath>
+			</li>
+		</comps>
+		<verbs>
+			<li>
+				<verbClass>Verb_Shoot</verbClass>
+				<hasStandardCommand>true</hasStandardCommand>
+				<defaultProjectile>ZeFlame</defaultProjectile>
+				<forcedMissRadius>0.5</forcedMissRadius>
+				<warmupTime>1.5</warmupTime>
+				<ticksBetweenBurstShots>60</ticksBetweenBurstShots>
+				<range>10</range>
+				<targetParams>
+					<canTargetLocations>true</canTargetLocations>
+				</targetParams>
+			</li>
+		</verbs>
+		<tools>
+			<li>
+				<label>handle</label>
+				<capacities>
+					<li>Blunt</li>
+				</capacities>
+				<power>3</power>
+				<cooldownTime>2.5</cooldownTime>
+			</li>
+			<li>
+				<label>point</label>
+				<capacities>
+					<li>Stab</li>
+				</capacities>
+				<power>8</power>
+				<cooldownTime>3</cooldownTime>
+			</li>
+		</tools>
+	</ThingDef>
+
+	<ThingDef ParentName="BaseBullet">
+		<defName>ZeFlame</defName>
+		<label>Ze flamme of ze flammenwerfer</label>
+		<thingClass>ZeFlammenwerfer.ZeFlame</thingClass>
+		<graphicData>
+			<texPath>Debug</texPath>
+			<graphicClass>Graphic_Single</graphicClass>
+		</graphicData>
+		<projectile>
+			<speed>8</speed>
+		</projectile>
+	</ThingDef>
+
+	<DamageDef>
+		<defName>NoDamage</defName>
+		<label>no-damage</label>
+		<externalViolence>false</externalViolence>
+		<deathMessage></deathMessage>
+		<harmAllLayersUntilOutside>false</harmAllLayersUntilOutside>
+		<defaultDamage>0</defaultDamage>
+	</DamageDef>
+</Defs>

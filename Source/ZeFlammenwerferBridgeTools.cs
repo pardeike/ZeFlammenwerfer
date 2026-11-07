@@ -51,10 +51,86 @@ namespace ZeFlammenwerfer
 		};
 
 		static Map CurrentMap => Find.CurrentMap;
+		static readonly List<GameObject> NativeShaderProbeObjects = new();
 
 		static string StableThingId(Thing thing)
 		{
 			return thing == null ? null : $"Thing_{thing.ThingID}";
+		}
+
+		static object DescribeNativeShaderProbeObject(GameObject gameObject)
+		{
+			return new
+			{
+				name = gameObject.name,
+				position = new { x = gameObject.transform.position.x, y = gameObject.transform.position.y, z = gameObject.transform.position.z },
+				particleSystems = gameObject.GetComponentsInChildren<ParticleSystem>(true).Select(system => new
+				{
+					name = system.name,
+					paused = system.isPaused,
+					time = system.time,
+					particleCount = system.particleCount
+				}).ToArray(),
+				renderers = gameObject.GetComponentsInChildren<UnityEngine.Renderer>(true).Select(renderer => new
+				{
+					name = renderer.name,
+					shaders = renderer.sharedMaterials.Select(material => material?.shader?.name).ToArray()
+				}).ToArray()
+			};
+		}
+
+		[Tool("zeflammenwerfer/render_native_shader_probe", Description = "Spawn the loaded Fire, Smoke, and BlockCube prefabs on the current map, freeze particles at an age for screenshot inspection, and report renderer shaders.")]
+		public static object RenderNativeShaderProbe(
+			[ToolParameter(Description = "Particle simulation age in seconds before pausing.", DefaultValue = 0.3f)] float ageSeconds = 0.3f)
+		{
+			var map = CurrentMap;
+			if (map == null)
+				return new { success = false, error = "A current map must be loaded before starting the render probe." };
+			CleanupNativeShaderProbeObjects();
+			ageSeconds = Mathf.Clamp(ageSeconds, 0f, 20f);
+			var center = map.Center.ToVector3Shifted();
+			center.y = Tools.moteOverheadHeight;
+			var prefabs = new[] { Assets.fire, Assets.smoke, Assets.blockerVisual, Assets.blockCube };
+			var labels = new[] { "Fire", "Smoke", "BlockerVisual", "BlockCube" };
+			var offsets = new[] { new Vector3(-1.5f, 0f, 0f), new Vector3(1.5f, 0f, 0f), Vector3.zero, new Vector3(0f, 0f, 2f) };
+			var objects = new List<object>();
+			for (var i = 0; i < prefabs.Length; i++)
+			{
+				var instance = UnityEngine.Object.Instantiate(prefabs[i]);
+				instance.name = "ZeNativeShaderProbe_" + labels[i];
+				instance.transform.position = center + offsets[i];
+				instance.SetActive(true);
+				foreach (var collider in instance.GetComponentsInChildren<Collider>(true))
+					collider.enabled = false;
+				NativeShaderProbeObjects.Add(instance);
+				foreach (var particleSystem in instance.GetComponentsInChildren<ParticleSystem>(true))
+				{
+					particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+					var emission = particleSystem.emission;
+					emission.enabled = true;
+					particleSystem.Simulate(ageSeconds, true, true, false);
+					particleSystem.Pause(true);
+				}
+				objects.Add(DescribeNativeShaderProbeObject(instance));
+			}
+			return new { success = true, mapId = map.uniqueID, ageSeconds, frozen = true, cleanupTool = "zeflammenwerfer/cleanup_native_shader_probe", objects };
+		}
+
+		[Tool("zeflammenwerfer/cleanup_native_shader_probe", Description = "Destroy all temporary native shader render-probe objects created by this mod.")]
+		public static object CleanupNativeShaderProbe()
+		{
+			var count = CleanupNativeShaderProbeObjects();
+			return new { success = true, destroyed = count };
+		}
+
+		static int CleanupNativeShaderProbeObjects()
+		{
+			var count = NativeShaderProbeObjects.Count;
+			foreach (var instance in NativeShaderProbeObjects)
+				if (instance != null)
+					UnityEngine.Object.Destroy(instance);
+			NativeShaderProbeObjects.Clear();
+			return count;
 		}
 
 		static T TryRead<T>(Func<T> reader, T fallback = default)

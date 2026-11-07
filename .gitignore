@@ -82,6 +82,7 @@ Originals/FlameThrowerUnity_2022BuildProbe_*/
 *.vssscc
 .builds
 artifacts/
+__pycache__/
 *.pidb
 *.svclog
 *.scc

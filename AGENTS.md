@@ -11,19 +11,33 @@ Start here before making non-trivial changes:
 
 ## Working Rules
 
-- Build from the repository root with `dotnet build Source/ZeFlammenwerfer.csproj -c Release` after C#, dependency, or project-file changes.
-- For quiet local validation, use `./scripts/build-quiet.sh -c Release /p:RIMWORLD_MOD_DIR=`.
-- The final release build writes the tracked runtime assembly under `1.6/Assemblies`, primarily `ZeFlammenwerfer.dll`, and produces the deployed/tested folder and ZIP that GitHub and Steam must publish unchanged.
-- If `RIMWORLD_MOD_DIR` is set, the build copies the 1.6 mod payload into that RimWorld Mods directory, creates a zip there, and deploys RimBridge companion tools to the global sibling `BridgeTools/ZeFlammenwerfer` folder.
-- This mod is RimWorld 1.6-only. `LoadFolders.xml` points RimWorld at the shared root plus `1.6`.
-- Root `Defs`, `Resources`, `Sounds`, and `Textures` are active shared runtime payload for RimWorld 1.6. Do not move them under `1.6` unless `LoadFolders.xml` and release packaging are changed deliberately.
-- Use `./scripts/build-assetbundles.sh` for Unity asset bundle rebuilds from `Originals/FlameThrowerUnity`; do not hand-copy Unity intermediates into `Resources`.
+- Main and companion target net10.0/AnyCPU for RimWorld 1.7. The pinned SDK is in global.json.
+- Use `./scripts/build-quiet.sh -c Release /p:RIMWORLD_MOD_DIR=` for a local build.
+- Use `./scripts/build-quiet.sh -c Release --package` for a local ZIP without installation. This mode clears an inherited RIMWORLD_MOD_DIR.
+- Use `./scripts/build-quiet.sh -c Release --check` for build, package and disposable delivery checks.
+- For normal install and ZIP, set RIMWORLD_MOD_DIR to the 1.7 Mods directory and run `./scripts/build-quiet.sh -c Release`.
+- The command builds the main/companion pair, installs the pair, writes Mods/ZeFlammenwerfer.zip and verifies its baseline and 1.7 contents. The companion stays outside the ZIP.
+- The command never starts or stops the game. It refuses installation while RimWorld is running.
+- Directory.Build.props owns ModVersion. The normal build syncs About/About.xml and About/Manifest.xml from it.
+- Keep 1.6/, root Defs/, Resources/, Sounds/ and Textures/ frozen. Their bytes match Workshop 3751993368 as verified by Andreas. scripts/frozen-payload.json guards those bytes and the existing preview artwork.
+- Existing complete legacy/shared payloads may differ from the public baseline. Preserve every file outside 1.7/ and the three mutable metadata files in place, including bytes, inode and mtime. Keep extra historical files and local debug symbols.
+- Refuse incomplete legacy runtime payloads and symlinks before any install change. Historical PDB/MDB files are optional and remain outside public ZIPs.
+- Public ZIPs use the verified repository baseline plus current 1.7/metadata. Never collect legacy bytes from the installed folder. Verify installed 1.7 files against the ZIP, and verify preserved legacy file identities separately.
+- RimWorld 1.6 retains `/` plus `1.6`. RimWorld 1.7 loads only `1.7`, including its copied definitions, sounds, textures and platform bundles.
+- Build outputs may not target a frozen folder. Publicised references stay in project obj/ directories, never in shared NuGet caches.
+- The companion restores the published RimBridgeServer.Sdk 2.0.0 package from NuGet.org.
+- Keep `scripts/run-tank-pipe-evidence.sh` unchanged during this port. Its pre-existing edit belongs to Andreas.
+- Current acceptance is a new game without errors. Andreas owns that smoke test. The older feature suites below are historical recipes, not gates for this bounded port.
+- Current shader programs live in `1.7/Defs/ShaderDefs` and `1.7/Shaders`. Keep the Unity project for prefabs, textures, meshes and audio.
+- Load the Linux bundle on Waylith so its Vulkan shaders preserve imported materials until native shader replacement. The Metal-only Mac bundle loses those materials during import.
+- The native render probe needs at least two seconds to include smoke because the original smoke prefab has a one-second start delay.
+- `scripts/build-assetbundles.sh` now exports only into 1.7/Resources. Preserve the existing Unity editor and legacy bundles. This port copies the bundles without rebuilding them.
 - The Steam Workshop item is `3751993368`. Keep the returned id in `About/PublishedFileId.txt` and use the normal SteamWorkshopAgent update flow for future releases.
 - For live RimWorld validation, prefer loading the save named `zeflammenwerfer walkthrough`; it has a prepared test setup. `Dev quicktest` is still acceptable for fresh-colony smoke checks.
 - Use existing RimBridge tools for broad orchestration: `rimworld/load_game_ready`, `rimbridge/wait_for_game_loaded`, `rimworld/list_colonists`, `rimworld/step_game_ticks`, `rimworld/screenshot_cell_rect`, and `rimbridge/list_logs`.
 - Use this mod's `zeflammenwerfer/*` RimBridge tools for mod-owned state that generic RimBridge cannot see: control state, render pose/state, fuel read/write and refuel checks, flame line/collider probes, damage state, and controlled flame-damage probes.
 - Prefer companion `[Tool]` harnesses for repeatable live validation sequences that need real game ticks or frames. The shell/Node wrappers are only launchers and artifact collectors; keep broad orchestration, tick stepping, and screenshots in C# companion tools such as `zeflammenwerfer/render_tank_pipe_pose_sweep`. Companion tools are local validation infrastructure and should deploy globally, not as part of the releasable mod payload.
-- For UI or visible in-game validation on macOS, prefer the local `regionshot` workflow when screenshots or app/window inspection are needed.
+- For interactive macOS UI checks, prefer Computer Use when available. Otherwise use `brrainztools`.
 
 ## Commit Policy
 

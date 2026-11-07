@@ -8,18 +8,28 @@ Use `build-quiet.sh` for routine C# builds:
 ./scripts/build-quiet.sh -c Release /p:RIMWORLD_MOD_DIR=
 ```
 
-If `RIMWORLD_MOD_DIR` is set, the script refuses to deploy over a running RimWorld process unless it can stop it first. Use `--no-stop-rimworld` when you want that refusal instead of automatic shutdown.
+Set `RIMWORLD_MOD_DIR` to the 1.7 Mods directory for the normal paired install
+and verified public ZIP. Existing complete older/shared payloads remain untouched,
+even when they differ from the baseline. The ZIP uses repository baseline legacy
+bytes plus current 1.7/metadata. The script refuses installation while RimWorld runs. It never
+starts or stops the game.
+
+Use `--package` to build the local ZIP without installation. Use `--check` to
+also run disposable delivery checks. Both modes clear an inherited deployment
+root. Full logs stay in `artifacts/logs/build.log`. The pre-existing edit in
+`run-tank-pipe-evidence.sh` is preserved; that old evidence suite is not part of
+the current new-game acceptance.
 
 ## Asset Bundles
 
-Use `build-assetbundles.sh` to compile the Unity project in `Originals/FlameThrowerUnity` and deploy the generated bundles into the mod's root `Resources` folder.
+Use `build-assetbundles.sh` to compile the Unity project in `Originals/FlameThrowerUnity` and deploy the generated bundles into `1.7/Resources`.
 
 The mod consumes these files:
 
 ```text
-Resources/flamethrower-win
-Resources/flamethrower-linux
-Resources/flamethrower-mac
+1.7/Resources/flamethrower-win
+1.7/Resources/flamethrower-linux
+1.7/Resources/flamethrower-mac
 ```
 
 Unity may create intermediates under:

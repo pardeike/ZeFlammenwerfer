@@ -275,7 +275,10 @@ namespace BansheeGz.BGSpline.Components
 		{
 			try
 			{
-				Math.ChangedMath -= UpdateRequested;
+				// RimWorld 1.7 destroys a GameObject's components one by one, so the Math component can already be gone here
+				var math = Math;
+				if (math != null)
+					math.ChangedMath -= UpdateRequested;
 				ChangedParams -= UpdateRequested;
 			}
 			catch (MissingReferenceException)

@@ -1,13 +1,16 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<RootNamespace>$(ModFileName)</RootNamespace>
 		<AssemblyName>$(ModFileName)</AssemblyName>
-		<TargetFramework>net472</TargetFramework>
+		<TargetFramework>net10.0</TargetFramework>
 		<LangVersion>latest</LangVersion>
-		<PlatformTarget>x64</PlatformTarget>
-		<OutputPath>..\1.6\Assemblies\</OutputPath>
+		<PlatformTarget>AnyCPU</PlatformTarget>
+		<OutputPath>..\1.7\Assemblies\</OutputPath>
 		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<GenerateDependencyFile>false</GenerateDependencyFile>
+		<NoWarn>$(NoWarn);NU1701</NoWarn>
+		<PythonCommand Condition="'$(PythonCommand)' == ''">python3</PythonCommand>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<Version>$(ModVersion)</Version>
 		<AssemblyVersion>$(ModVersion)</AssemblyVersion>
@@ -47,42 +50,34 @@
 		<Content Include="..\About\**\*">
 			<Link>About\%(RecursiveDir)%(Filename)%(Extension)</Link>
 		</Content>
-		<Content Include="..\Defs\**\*.xml">
+		<Content Include="..\1.7\Defs\**\*.xml">
 			<Link>Defs\%(RecursiveDir)%(Filename)%(Extension)</Link>
 		</Content>
-		<Content Include="..\1.6\Defs\**\*.xml">
-			<Link>1.6\Defs\%(RecursiveDir)%(Filename)%(Extension)</Link>
-		</Content>
-		<Content Include="..\Resources\**\*">
+		<Content Include="..\1.7\Resources\**\*">
 			<Link>Resources\%(RecursiveDir)%(FileName)%(Extension)</Link>
 		</Content>
-		<Content Include="..\Sounds\**\*">
+		<Content Include="..\1.7\Sounds\**\*">
 			<Link>Sounds\%(RecursiveDir)%(FileName)%(Extension)</Link>
 		</Content>
-		<Content Include="..\Textures\**\*">
+		<Content Include="..\1.7\Textures\**\*">
 			<Link>Textures\%(RecursiveDir)%(FileName)%(Extension)</Link>
 		</Content>
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Brrainz.RimWorld.CrossPromotion" Version="1.1.2" />
-		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.6.4850" GeneratePathProperty="true" />
-		<PackageReference Include="Lib.Harmony" Version="2.4.2" ExcludeAssets="runtime" />
-		<PackageReference Include="Microsoft.NETCore.Platforms" Version="7.0.4" />
-		<PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3">
-			<PrivateAssets>all</PrivateAssets>
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-		</PackageReference>
+		<PackageReference Include="Brrainz.RimWorld.CrossPromotion" Version="1.1.2" GeneratePathProperty="true" ExcludeAssets="runtime" />
+		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4990-unstable" GeneratePathProperty="true" />
+		<PackageReference Include="Lib.Harmony.Ref" Version="3.0.0-rc.4" ExcludeAssets="runtime" />
 		<PackageReference Include="TaskPubliciser" Version="1.0.3" />
 	</ItemGroup>
 
-	<Target Name="MyCode" BeforeTargets="UpdateReferences">
+	<Target Name="MyCode" BeforeTargets="ResolveAssemblyReferences">
 		<PropertyGroup>
-			<AssemblyCSharp>$(PkgKrafs_Rimworld_Ref)\ref\net472\Assembly-CSharp.dll</AssemblyCSharp>
-			<PubliciseOutputPath>$(PkgKrafs_Rimworld_Ref)\ref\net472\</PubliciseOutputPath>
+			<AssemblyCSharp>$(PkgKrafs_Rimworld_Ref)\ref\net10.0\Assembly-CSharp.dll</AssemblyCSharp>
+			<PubliciseOutputPath>$(MSBuildProjectDirectory)\obj\publicised\</PubliciseOutputPath>
 			<AssemblyCSharp_Publicised>$(PubliciseOutputPath)Assembly-CSharp_publicised.dll</AssemblyCSharp_Publicised>
 		</PropertyGroup>
-		<Message Importance="High" Text="Publicising Rimworld Assembly ..." />
+		<MakeDir Directories="$(PubliciseOutputPath)" />
 		<Publicise TargetAssemblyPath="$(AssemblyCSharp)" OutputPath="$(PubliciseOutputPath)" Condition="Exists('$(AssemblyCSharp)')" />
 		<Message Importance="High" Text="Replacing reference to un-publicised assemblies with publicised equivalents ..." />
 		<ItemGroup>
@@ -98,54 +93,41 @@
 	<Target Name="UpdateReferences" AfterTargets="ResolveLockFileReferences">
 		<Message Importance="High" Text="Remove References ..." />
 		<ItemGroup>
-			<Reference Remove="$(PkgKrafs_Rimworld_Ref)\ref\net472\Assembly-CSharp.dll" />
+			<Reference Remove="$(PkgKrafs_Rimworld_Ref)\ref\net10.0\Assembly-CSharp.dll" />
 		</ItemGroup>
 	</Target>
 
 	<Target Name="PostBuildAction" AfterTargets="Build">
+		<Copy SourceFiles="$(PkgBrrainz_RimWorld_CrossPromotion)\lib\net472\CrossPromotion.dll" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
 		<XmlPoke XmlInputPath="$(MSBuildProjectDirectory)\..\About\About.xml" Query="//ModMetaData/modVersion" Value="$(ModVersion)" />
 		<XmlPoke XmlInputPath="$(MSBuildProjectDirectory)\..\About\Manifest.xml" Query="//Manifest/version" Value="$(ModVersion)" />
 	</Target>
 
-	<Target Name="BuildBridgeTools" AfterTargets="PostBuildAction" BeforeTargets="CopyToRimworld" Condition="'$(BuildBridgeTools)' != 'false'">
+	<Target Name="RestoreBridgeTools" BeforeTargets="Build" Condition="'$(BuildBridgeTools)' != 'false'">
+		<Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; restore &quot;$(MSBuildProjectDirectory)/BridgeTools/ZeFlammenwerfer.BridgeTools.csproj&quot; --nologo --verbosity quiet" />
+	</Target>
+	<Target Name="BuildBridgeTools" DependsOnTargets="RestoreBridgeTools" AfterTargets="PostBuildAction" BeforeTargets="CopyToRimworld" Condition="'$(BuildBridgeTools)' != 'false'">
 		<MSBuild
 			Projects="$(MSBuildProjectDirectory)\BridgeTools\ZeFlammenwerfer.BridgeTools.csproj"
-			Targets="Restore;Build"
+			Targets="Build"
 			Properties="Configuration=$(Configuration);Platform=$(Platform);ZeFlammenwerferAssemblyPath=$(TargetPath)" />
 	</Target>
 
-	<Target Name="CopyToRimworld" AfterTargets="PostBuildAction" Condition="'$(RIMWORLD_MOD_DIR)' != ''">
-		<Delete Files="..\1.6\Assemblies\0Harmony.dll" />
-		<RemoveDir Directories="$(RIMWORLD_MOD_DIR)\$(ModFileName)" />
-		<PropertyGroup>
-			<GlobalBridgeToolsDir>$(RIMWORLD_MOD_DIR)\..\BridgeTools</GlobalBridgeToolsDir>
-		</PropertyGroup>
-		<ItemGroup>
-			<Copy_16 Include="..\1.6\**" Exclude="..\1.6\BridgeTools\**;..\1.6\**\.DS_Store;..\1.6\**\._*" />
-			<CopyAbout Include="..\About\**" Exclude="..\About\**\.DS_Store;..\About\**\._*" />
-			<CopyDefs Include="..\Defs\**" Exclude="..\Defs\**\.DS_Store;..\Defs\**\._*" />
-			<CopyResources Include="..\Resources\**" Exclude="..\Resources\**\.DS_Store;..\Resources\**\._*" />
-			<CopySounds Include="..\Sounds\**" Exclude="..\Sounds\**\.DS_Store;..\Sounds\**\._*" />
-			<CopyTextures Include="..\Textures\**" Exclude="..\Textures\**\.DS_Store;..\Textures\**\._*" />
-			<CopyLicense Include="..\LICENSE" />
-			<CopyLoadFolders Include="..\LoadFolders.xml" />
-			<CopyReadme Include="..\README.md" />
-			<CopyBridgeTools Include="..\artifacts\BridgeTools\ZeFlammenwerfer\ZeFlammenwerfer.BridgeTools.dll" Condition="'$(BuildBridgeTools)' != 'false'" />
-		</ItemGroup>
-		<Copy SourceFiles="@(Copy_16)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)\1.6\%(RecursiveDir)" />
-		<Copy SourceFiles="@(CopyAbout)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)\About\%(RecursiveDir)" />
-		<Copy SourceFiles="@(CopyDefs)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)\Defs\%(RecursiveDir)" />
-		<Copy SourceFiles="@(CopyResources)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)\Resources\%(RecursiveDir)" />
-		<Copy SourceFiles="@(CopySounds)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)\Sounds\%(RecursiveDir)" />
-		<Copy SourceFiles="@(CopyTextures)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)\Textures\%(RecursiveDir)" />
-		<Copy SourceFiles="@(CopyLicense)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)" />
-		<Copy SourceFiles="@(CopyLoadFolders)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)" />
-		<Copy SourceFiles="@(CopyReadme)" DestinationFolder="$(RIMWORLD_MOD_DIR)\$(ModFileName)" />
-		<Copy SourceFiles="@(CopyBridgeTools)" DestinationFolder="$(GlobalBridgeToolsDir)\ZeFlammenwerfer" SkipUnchangedFiles="true" Condition="'@(CopyBridgeTools)' != ''" />
-	</Target>
-
-	<Target Name="ZipMod" AfterTargets="CopyToRimworld" Condition="'$(RIMWORLD_MOD_DIR)' != ''">
-		<ZipDirectory SourceDirectory="$(RIMWORLD_MOD_DIR)\$(ModFileName)" DestinationFile="$(RIMWORLD_MOD_DIR)\$(ModFileName).zip" Overwrite="true" />
-	</Target>
-
+	<Target Name="ValidateLocalBuild" BeforeTargets="PrepareForBuild">
+        <PropertyGroup>
+            <ExpectedOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../1.7/Assemblies/'))</ExpectedOutput>
+            <ActualOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutputPath)'))</ActualOutput>
+            <ActualTarget>$([MSBuild]::NormalizeDirectory('$(TargetDir)'))</ActualTarget>
+        </PropertyGroup>
+        <Error Condition="'$(ActualOutput)' != '$(ExpectedOutput)' Or '$(ActualTarget)' != '$(ExpectedOutput)'" Text="Build output must stay in 1.7/Assemblies. Frozen payloads must not change." />
+        <Error Condition="'$(PlatformTarget)' != 'AnyCPU'" Text="RimWorld 1.7 requires AnyCPU." />
+        <Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; verify" />
+        <Exec Condition="'$(RIMWORLD_MOD_DIR)' != ''" Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; check-deploy &quot;$(RIMWORLD_MOD_DIR)&quot;" />
+    </Target>
+    <Target Name="PackageMod" DependsOnTargets="Build;BuildBridgeTools">
+        <Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; package" />
+    </Target>
+    <Target Name="CopyToRimworld" AfterTargets="PostBuildAction" DependsOnTargets="BuildBridgeTools" Condition="'$(RIMWORLD_MOD_DIR)' != ''">
+        <Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; deploy &quot;$(RIMWORLD_MOD_DIR)&quot; &quot;$(BuildBridgeTools)&quot;" />
+    </Target>
 </Project>

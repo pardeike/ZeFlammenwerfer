@@ -16,8 +16,8 @@ Options:
   --os OS            Rebuild one explicit bundle: Win64, Linux, or MacOS.
   --unity PATH       Use a specific Unity editor executable.
 
-The output bundle paths are Resources/flamethrower-win, Resources/flamethrower-linux,
-and Resources/flamethrower-mac.
+The output bundle paths are 1.7/Resources/flamethrower-win, 1.7/Resources/flamethrower-linux,
+and 1.7/Resources/flamethrower-mac.
 USAGE
 }
 
@@ -161,7 +161,7 @@ mkdir -p "$PROJECT/Logs"
 
 printf 'Building Ze Flammenwerfer asset bundle(s): %s\n' "${expected_arches[*]}"
 
-ZEFLAMMENWERFER_RESOURCES_DIR="$ROOT/Resources" "$UNITY" \
+ZEFLAMMENWERFER_RESOURCES_DIR="$ROOT/1.7/Resources" "$UNITY" \
 	-batchmode \
 	-quit \
 	-nographics \
@@ -171,7 +171,7 @@ ZEFLAMMENWERFER_RESOURCES_DIR="$ROOT/Resources" "$UNITY" \
 	-logFile "$LOG"
 
 for arch in "${expected_arches[@]}"; do
-	bundle="$ROOT/Resources/$(bundle_name "$arch")"
+	bundle="$ROOT/1.7/Resources/$(bundle_name "$arch")"
 	if [[ ! -f "$bundle" ]]; then
 		printf 'Missing expected bundle: %s\n' "$bundle" >&2
 		exit 1

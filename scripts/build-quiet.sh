@@ -1,84 +1,68 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
-
-stop_rimworld=true
-restart_rimworld=false
-explicit_rimworld_mod_dir=false
-effective_rimworld_mod_dir="${RIMWORLD_MOD_DIR:-}"
-dotnet_args=()
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+export PYTHONDONTWRITEBYTECODE=1
+export NUGET_PACKAGES="${NUGET_PACKAGES:-$root/artifacts/nuget}"
+mkdir -p artifacts/logs
+log="$root/artifacts/logs/build.log"
+exec 3>&1
+exec >"$log" 2>&1
+step="arguments"
+trap 'status=$?; if (( status != 0 )); then printf "Failed: %s (exit %s). Log: %s\n" "$step" "$status" "$log" >&3; tail -25 "$log" >&3; fi' EXIT
+build_pid=""
+cancel() {
+    if [[ -n "$build_pid" ]]; then
+        kill -TERM "$build_pid" 2>/dev/null || true
+        wait "$build_pid" 2>/dev/null || true
+    fi
+    exit "$1"
+}
+trap 'cancel 130' INT
+trap 'cancel 143' TERM
+package=false
+check=false
+args=(build Source/ZeFlammenwerfer.csproj -v:q --disable-build-servers)
 for arg in "$@"; do
-	case "$arg" in
-		--stop-rimworld)
-			stop_rimworld=true
-			;;
-		--no-stop-rimworld)
-			stop_rimworld=false
-			;;
-		--restart-rimworld)
-			restart_rimworld=true
-			;;
-		/p:RIMWORLD_MOD_DIR=*|-p:RIMWORLD_MOD_DIR=*)
-			explicit_rimworld_mod_dir=true
-			effective_rimworld_mod_dir="${arg#*=}"
-			dotnet_args+=("$arg")
-			;;
-		*)
-			dotnet_args+=("$arg")
-			;;
-	esac
+    case "$arg" in
+        --package) package=true ;;
+        --check) check=true; package=true ;;
+        --stop-rimworld|--restart-rimworld)
+            printf 'This workflow never starts or stops RimWorld.\n' >&2
+            exit 2 ;;
+        --no-stop-rimworld) ;;
+        *) args+=("$arg") ;;
+    esac
 done
-
-rimworld_processes() {
-	ps ax -o pid=,comm= | awk '$0 ~ /\/RimWorld by Ludeon Studios$/ { print }' || true
-}
-
-stop_running_rimworld() {
-	local running="$1"
-	printf 'Stopping RimWorld before deploy build:\n%s\n' "$running" >&2
-	local pids
-	pids="$(printf '%s\n' "$running" | awk '{ print $1 }')"
-	if [[ -z "$pids" ]]; then
-		return 0
-	fi
-
-	kill -TERM $pids 2>/dev/null || true
-	for _ in {1..30}; do
-		if [[ -z "$(rimworld_processes)" ]]; then
-			return 0
-		fi
-		sleep 1
-	done
-
-	printf 'RimWorld did not stop after SIGTERM; refusing to deploy over a running game.\n' >&2
-	return 1
-}
-
-if [[ "$explicit_rimworld_mod_dir" == true && -z "$effective_rimworld_mod_dir" ]]; then
-	stop_rimworld=false
+if "$package"; then
+    args+=(-t:PackageMod -p:RIMWORLD_MOD_DIR=)
 fi
-
-if [[ -n "$effective_rimworld_mod_dir" ]]; then
-	running_rimworld="$(rimworld_processes)"
-	if [[ -n "$running_rimworld" ]]; then
-		if [[ "$stop_rimworld" == true ]]; then
-			stop_running_rimworld "$running_rimworld"
-		else
-			printf 'Refusing deploy build because RimWorld is still running:\n%s\n' "$running_rimworld" >&2
-			printf 'Rerun without --no-stop-rimworld to stop it automatically.\n' >&2
-			exit 2
-		fi
-	fi
+step="verify frozen payload"
+python3 scripts/package.py verify
+step="build 1.7 main and companion"
+python3 - "${args[@]}" <<'PY' &
+import os
+import signal
+import subprocess
+import sys
+process = subprocess.Popen(["dotnet", *sys.argv[1:]], start_new_session=True)
+def cancel(signum, frame):
+    try:
+        os.killpg(process.pid, signum)
+    except ProcessLookupError:
+        pass
+signal.signal(signal.SIGINT, cancel)
+signal.signal(signal.SIGTERM, cancel)
+status = process.wait()
+sys.exit(status if status >= 0 else 128 - status)
+PY
+build_pid=$!
+wait "$build_pid"
+build_pid=""
+if "$check"; then
+    step="disposable install and ZIP checks"
+    python3 -m unittest discover -s scripts -p test_workflow.py
 fi
-
-if ((${#dotnet_args[@]})); then
-	dotnet build Source/ZeFlammenwerfer.csproj -v:q -clp:ErrorsOnly "${dotnet_args[@]}"
-else
-	dotnet build Source/ZeFlammenwerfer.csproj -v:q -clp:ErrorsOnly
-fi
-
-if [[ "$restart_rimworld" == true ]]; then
-	open 'steam://run/294100'
-fi
+step="verify frozen payload after build"
+python3 scripts/package.py verify
+printf 'ok\n' >&3

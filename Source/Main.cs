@@ -14,7 +14,7 @@ namespace ZeFlammenwerfer
 			PawnExtension.Subscribe(new PawnTargetTracker());
 
 			var harmony = new Harmony("net.pardeike.ze.flammenwerfer");
-			harmony.PatchAll();
+			harmony.PatchAll(typeof(ZeFlammenwerferMain).Assembly);
 
 			CrossPromotion.Install(76561197973010050);
 		}

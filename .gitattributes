@@ -71,3 +71,11 @@
 /*.sln export-ignore
 /LICENSE export-ignore
 /README.md export-ignore
+
+# Preserve frozen release bytes on every checkout platform.
+1.4/** -text
+1.6/** -text
+Defs/** -text
+Resources/** -text
+Sounds/** -text
+Textures/** -text

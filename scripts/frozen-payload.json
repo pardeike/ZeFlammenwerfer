@@ -1,0 +1,33 @@
+{
+  "roots": [
+    "1.4",
+    "1.6",
+    "Defs",
+    "Resources",
+    "Sounds",
+    "Textures"
+  ],
+  "files": {
+    "1.6/Assemblies/CrossPromotion.dll": "12d0a079d9a7de569986641610f7aeb354ab85f6ff08c288c1c30c5effdac733",
+    "1.6/Assemblies/ZeFlammenwerfer.dll": "42ed83ec3cae590fb461962a6b9849821c4979e06ab4feae2ed1489f346d870e",
+    "1.6/Defs/WorkGiverDefs/WorkGivers.xml": "f3586adb89eaa271949781fcd042464a77a50a60656055a342541e58703b19c8",
+    "1.6/Defs/JobDefs/Jobs.xml": "67c6f4028bc8720dbe5187b73bd8a856c5f390903104c5516120876850fa163e",
+    "Defs/Weapon.xml": "f988670982e302ad277109033ca169b351afc6f38811a01aaf3b01b9212f9ecd",
+    "Resources/flamethrower-win": "a715c14ae3a7333768a496cac14073ff8f5bc0cc382cc4f77810351a79b5bdda",
+    "Resources/flamethrower-linux": "74ca59f4d8121a4fd06b4fb4297c414613a26963aef9e2819cfd727c55437145",
+    "Resources/flamethrower-mac": "74d401b571070b537a3252700f8b8c47486be76dd3f73818327dab3ceaaf2026",
+    "Sounds/Flaming-middle.wav": "639a5b9738ed643c61aacec6a965d5401a184c586670768a197e57b73a0531ad",
+    "Sounds/Flaming-start.wav": "c3893cd65042107d3ceedb4005d3dd5aecc9ad97380d6ba1182d6c15654fa354",
+    "Sounds/Flaming-end.wav": "e66de228d108d0e2b871408eb16e507fe0beb3011fc6f8d205e37467a5f68b4d",
+    "Textures/ZeFlammenwerfer.png": "8ea9189eecf629d2ef6dd61fadd66b63b0e1d38de7b8e4b9634cb6edb4368e98",
+    "Textures/Debug.png": "d3c3fe8e0f7d79bec8a8cb357a1f20322eceb98c7b5705e4e4bb810432108ae7",
+    "Textures/Tank.png": "a2df07c17e96f4a3bd736c0dd672fa447e21d17a34064a4542e1d4fe1d99e102",
+    "About/Preview.png": "18b1c84e4ef39fd9cfb3931bacd2713d69af153641a57ff565cac70acda9face"
+  },
+  "sharedFiles": [
+    "About/Preview.png"
+  ],
+  "optionalFiles": {
+    "1.4/Assemblies/ZeFlammenwerfer.pdb": "fdfead9534e6aa0f0ea5e450e816d691873c20571191abcb4fe59495509ffba2"
+  }
+}

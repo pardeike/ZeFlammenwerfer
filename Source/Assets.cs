@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using BansheeGz.BGSpline.Components;
 using BansheeGz.BGSpline.Curve;
 using RimWorld;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using Verse;
@@ -19,6 +20,7 @@ namespace ZeFlammenwerfer
 		public static readonly AssetBundle assets = LoadAssetBundle();
 		public static readonly GameObject fire = assets.LoadAsset<GameObject>("Fire");
 		public static readonly GameObject smoke = assets.LoadAsset<GameObject>("Smoke");
+		public static readonly GameObject blockerVisual = assets.LoadAsset<GameObject>("BlockerVisual");
 		public static readonly GameObject curveInner = CreateCurve(lineForeground, 0.2f, 20);
 		public static readonly GameObject curveOuter = CreateCurve(lineBackground, 0.35f, 20);
 		public static readonly GameObject blockCube = assets.LoadAsset<GameObject>("BlockCube"); // visually blocks flames
@@ -26,11 +28,68 @@ namespace ZeFlammenwerfer
 
 		static Assets()
 		{
+			ReplaceNativeShaders(fire, smoke, blockerVisual, blockCube);
 			UnityEngine.Object.DontDestroyOnLoad(fire);
 			UnityEngine.Object.DontDestroyOnLoad(smoke);
+			UnityEngine.Object.DontDestroyOnLoad(blockerVisual);
 			UnityEngine.Object.DontDestroyOnLoad(curveInner);
 			UnityEngine.Object.DontDestroyOnLoad(curveOuter);
 			UnityEngine.Object.DontDestroyOnLoad(blockCube);
+		}
+
+		static void ReplaceNativeShaders(params GameObject[] prefabs)
+		{
+			var fireBlockShader = DefDatabase<ShaderDef>.GetNamed("ZeFlammenwerferFireBlock").Shader;
+			var alphaShader = DefDatabase<ShaderDef>.GetNamed("ZeFlammenwerferParticleAlpha").Shader;
+			var additiveShader = DefDatabase<ShaderDef>.GetNamed("ZeFlammenwerferParticleAdditive").Shader;
+			var unresolved = new List<string>();
+			foreach (var prefab in prefabs)
+			{
+				if (prefab == null)
+					throw new InvalidOperationException("The Ze Flammenwerfer bundle is missing a loaded render prefab.");
+				foreach (var renderer in prefab.GetComponentsInChildren<UnityEngine.Renderer>(true))
+					foreach (var material in renderer.sharedMaterials)
+					{
+						if (material == null)
+							continue;
+						var shaderName = material.shader?.name;
+						Shader replacement = null;
+						if (shaderName == "Unlit/FireBlock" || (shaderName == null && material.name.StartsWith("Mat_Block", StringComparison.Ordinal)))
+						{
+							replacement = fireBlockShader;
+						}
+						else if (shaderName == "Unlit/ParticleUnlit" || shaderName == null)
+						{
+							// Bundle shader reflection can omit blend properties. These material names
+							// have fixed blend modes in the source Unity materials.
+							var materialName = material.name;
+							var isFire = materialName.StartsWith("Mat_Fire", StringComparison.Ordinal) || materialName.StartsWith("Mat_GlowDot", StringComparison.Ordinal);
+							var isSmoke = materialName.StartsWith("Mat_Smoke", StringComparison.Ordinal);
+							var sourceBlend = shaderName != null && material.HasProperty("_SrcBlend") ? material.GetFloat("_SrcBlend") : -1f;
+							var destinationBlend = shaderName != null && material.HasProperty("_DstBlend") ? material.GetFloat("_DstBlend") : -1f;
+							if (isFire || (sourceBlend == 5f && destinationBlend == 1f))
+							{
+								replacement = additiveShader;
+							}
+							else if (isSmoke || (sourceBlend == 5f && destinationBlend == 10f))
+							{
+								replacement = alphaShader;
+							}
+							else if (shaderName != null)
+								throw new InvalidOperationException($"Unsupported ParticleUnlit blend factors: {sourceBlend}, {destinationBlend}.");
+						}
+						if (replacement == null)
+						{
+							unresolved.Add($"{prefab.name}/{renderer.name}/{material.name}: {shaderName ?? "<null shader>"}");
+							continue;
+						}
+						var renderQueue = material.renderQueue;
+						material.shader = replacement;
+						material.renderQueue = renderQueue;
+					}
+			}
+			if (unresolved.Count > 0)
+				Log.Warning($"Some Ze Flammenwerfer bundle materials kept their original shader: {string.Join(", ", unresolved)}.");
 		}
 
 		public static GameObject CreateCurve(Color color, float width, int sections)
@@ -56,7 +115,7 @@ namespace ZeFlammenwerfer
 
 		public static AssetBundle LoadAssetBundle()
 		{
-			var resourcesDirectory = Path.Combine(GetModRootDirectory(), "Resources");
+			var resourcesDirectory = Path.Combine(GetModRootDirectory(), "1.7", "Resources");
 			var candidateBundleNames = GetCandidateBundleNames();
 
 			for (var i = 0; i < candidateBundleNames.Length; i++)
@@ -83,6 +142,10 @@ namespace ZeFlammenwerfer
 
 		static string[] GetCandidateBundleNames()
 		{
+			// RimWorld 1.7 uses Vulkan on every platform. The Metal-only Mac bundle
+			// loses its particle materials before their shaders can be replaced.
+			if (File.Exists(Path.Combine(GetModRootDirectory(), "1.7", "Resources", "flamethrower-linux")))
+				return new[] { "flamethrower-linux" };
 			var platformBundleName = GetPlatformBundleName(Application.platform);
 			if (platformBundleName == AssetBundleBaseName)
 				return new[] { AssetBundleBaseName };
