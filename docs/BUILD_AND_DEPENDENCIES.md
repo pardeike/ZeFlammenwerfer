@@ -34,6 +34,16 @@ baseline plus current 1.7/metadata. It verifies installed 1.7 files against that
 ZIP. Local legacy files may differ from public ZIP contents. The ZIP excludes companion and SDK assemblies. The command never starts
 or stops RimWorld and refuses installation while the game runs.
 
+The deploy uses the shared steam-mods companion template:
+
+- `scripts/rimworld_deploy_guard.py` validates the Mods path and the macOS
+  aliases, holds a global deploy lock and refuses a running game. It then runs
+  the `_CopyToRimworldUnlocked` target and verifies the deployed pair.
+- `_CopyToRimworldUnlocked` calls `scripts/package.py deploy`, which installs
+  the payload and the ZIP.
+- `Source/BridgeTools/ZeFlammenwerfer.BridgeTools.targets` restores and builds
+  the companion and copies it to `$(RIMWORLD_MOD_DIR)/../BridgeTools`.
+
 ## Frozen payload
 
 Andreas compared `1.6/`, `Defs/`, `Resources/`, `Sounds/` and `Textures/` with
@@ -41,7 +51,8 @@ Workshop item 3751993368 and confirmed matching bytes. These folders stay frozen
 `scripts/frozen-payload.json` also protects the existing preview artwork.
 Existing complete legacy/shared payloads may differ from the baseline. Updates
 preserve all installed files outside `1.7/`, except the version metadata in
-`About/About.xml`, `About/Manifest.xml`, and the load mapping in `LoadFolders.xml`.
+`About/About.xml` and `About/Manifest.xml`, the mod icon `About/ModIcon.png`, and
+the load mapping in `LoadFolders.xml`.
 Preserved files keep their bytes, inode and mtime, including different old DLLs,
 extra historical files, shared resources, and local debug symbols.
 
@@ -57,18 +68,23 @@ The load mappings are:
 - RimWorld 1.7: only `1.7`.
 
 Current resources live under `1.7/`. This includes both weapon definitions and
-the copied job/workgiver definitions. The 1.7 asset loader selects the existing
-Windows, Linux or macOS bundle from `1.7/Resources`. This port does not rebuild
-bundles or change the Unity project. Future explicit asset builds export to
+the copied job/workgiver definitions. The 1.7 asset loader loads
+`1.7/Resources/flamethrower-linux` on every platform, because RimWorld 1.7
+renders with Vulkan and the Metal-only Mac bundle loses its particle materials.
+The bundles keep their flat names instead of the shared
+`Resources/{Win64,Linux,MacOS}/` layout. This port does not rebuild bundles or
+change the Unity project. Future explicit asset builds export to
 `1.7/Resources` with the existing editor.
 
 ## Dependencies
 
-The registry checks for this port selected:
+The registry check on 2026-11-08 selected the newest 1.7 reference package.
+`Lib.Harmony.Ref` stays at the Harmony version that Achtung, Zombieland and
+Camera+ use.
 
 | Package | Version |
 | --- | --- |
-| Krafs.Rimworld.Ref | 1.7.4990-unstable |
+| Krafs.Rimworld.Ref | 1.7.5000-unstable |
 | Lib.Harmony.Ref | 3.0.0-rc.4 |
 | Brrainz.RimWorld.CrossPromotion | 1.1.2 |
 | TaskPubliciser | 1.0.3 |

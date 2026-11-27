@@ -41,9 +41,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<Compile Remove="ZeFlammenwerferBridgeTools.cs" />
-		<Compile Remove="BridgeTools\**\*.cs" />
-		<None Include="BridgeTools\**\*" />
 		<Content Include="..\Directory.Build.props">
 			<Link>%(Filename)%(Extension)</Link>
 		</Content>
@@ -66,8 +63,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="Brrainz.RimWorld.CrossPromotion" Version="1.1.2" GeneratePathProperty="true" ExcludeAssets="runtime" />
-		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4990-unstable" GeneratePathProperty="true" />
-		<PackageReference Include="Lib.Harmony.Ref" Version="3.0.0-rc.4" ExcludeAssets="runtime" />
+		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5021-unstable" GeneratePathProperty="true" />
+		<PackageReference Include="Lib.Harmony.Ref" Version="3.0.0-rc.8" ExcludeAssets="runtime" />
 		<PackageReference Include="TaskPubliciser" Version="1.0.3" />
 	</ItemGroup>
 
@@ -103,31 +100,29 @@
 		<XmlPoke XmlInputPath="$(MSBuildProjectDirectory)\..\About\Manifest.xml" Query="//Manifest/version" Value="$(ModVersion)" />
 	</Target>
 
-	<Target Name="RestoreBridgeTools" BeforeTargets="Build" Condition="'$(BuildBridgeTools)' != 'false'">
-		<Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; restore &quot;$(MSBuildProjectDirectory)/BridgeTools/ZeFlammenwerfer.BridgeTools.csproj&quot; --nologo --verbosity quiet" />
-	</Target>
-	<Target Name="BuildBridgeTools" DependsOnTargets="RestoreBridgeTools" AfterTargets="PostBuildAction" BeforeTargets="CopyToRimworld" Condition="'$(BuildBridgeTools)' != 'false'">
-		<MSBuild
-			Projects="$(MSBuildProjectDirectory)\BridgeTools\ZeFlammenwerfer.BridgeTools.csproj"
-			Targets="Build"
-			Properties="Configuration=$(Configuration);Platform=$(Platform);ZeFlammenwerferAssemblyPath=$(TargetPath)" />
+	<Target Name="ValidateLocalBuild" BeforeTargets="PrepareForBuild">
+		<PropertyGroup>
+			<ExpectedOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../1.7/Assemblies/'))</ExpectedOutput>
+			<ActualOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutputPath)'))</ActualOutput>
+			<ActualTarget>$([MSBuild]::NormalizeDirectory('$(TargetDir)'))</ActualTarget>
+		</PropertyGroup>
+		<Error Condition="'$(ActualOutput)' != '$(ExpectedOutput)' Or '$(ActualTarget)' != '$(ExpectedOutput)'" Text="Build output must stay in 1.7/Assemblies. Frozen payloads must not change." />
+		<Error Condition="'$(PlatformTarget)' != 'AnyCPU'" Text="RimWorld 1.7 requires AnyCPU." />
+		<Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; verify" />
+		<!-- Fail before compiling. The guard repeats the running-game check inside its deploy lock. -->
+		<Exec Condition="'$(RIMWORLD_MOD_DIR)' != ''" Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/rimworld_deploy_guard.py&quot; check-stopped" />
+		<Exec Condition="'$(RIMWORLD_MOD_DIR)' != ''" Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; check-deploy &quot;$(RIMWORLD_MOD_DIR)&quot;" />
 	</Target>
 
-	<Target Name="ValidateLocalBuild" BeforeTargets="PrepareForBuild">
-        <PropertyGroup>
-            <ExpectedOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '../1.7/Assemblies/'))</ExpectedOutput>
-            <ActualOutput>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(OutputPath)'))</ActualOutput>
-            <ActualTarget>$([MSBuild]::NormalizeDirectory('$(TargetDir)'))</ActualTarget>
-        </PropertyGroup>
-        <Error Condition="'$(ActualOutput)' != '$(ExpectedOutput)' Or '$(ActualTarget)' != '$(ExpectedOutput)'" Text="Build output must stay in 1.7/Assemblies. Frozen payloads must not change." />
-        <Error Condition="'$(PlatformTarget)' != 'AnyCPU'" Text="RimWorld 1.7 requires AnyCPU." />
-        <Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; verify" />
-        <Exec Condition="'$(RIMWORLD_MOD_DIR)' != ''" Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; check-deploy &quot;$(RIMWORLD_MOD_DIR)&quot;" />
-    </Target>
-    <Target Name="PackageMod" DependsOnTargets="Build;BuildBridgeTools">
-        <Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; package" />
-    </Target>
-    <Target Name="CopyToRimworld" AfterTargets="PostBuildAction" DependsOnTargets="BuildBridgeTools" Condition="'$(RIMWORLD_MOD_DIR)' != ''">
-        <Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; deploy &quot;$(RIMWORLD_MOD_DIR)&quot; &quot;$(BuildBridgeTools)&quot;" />
-    </Target>
+	<Target Name="PackageMod" DependsOnTargets="Build;BuildBridgeTools">
+		<Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; package" />
+	</Target>
+
+	<!-- rimworld_deploy_guard.py runs this target while it holds the deploy lock. The imported targets then copy the companion. -->
+	<Target Name="_CopyToRimworldUnlocked" Condition="'$(RIMWORLD_MOD_DIR)' != '' And '$(RimworldDeployGuardInner)' == 'true'">
+		<Exec Command="&quot;$(PythonCommand)&quot; &quot;$(MSBuildProjectDirectory)/../scripts/package.py&quot; deploy &quot;$(RIMWORLD_MOD_DIR)&quot;" />
+	</Target>
+
+	<!-- Import after PostBuildAction so the deploy runs after CrossPromotion.dll and the version metadata are in place. -->
+	<Import Project="BridgeTools/ZeFlammenwerfer.BridgeTools.targets" />
 </Project>

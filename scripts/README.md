@@ -14,6 +14,11 @@ even when they differ from the baseline. The ZIP uses repository baseline legacy
 bytes plus current 1.7/metadata. The script refuses installation while RimWorld runs. It never
 starts or stops the game.
 
+`rimworld_deploy_guard.py` is the shared steam-mods deploy guard. It validates
+the Mods path, holds the deploy lock and runs the `_CopyToRimworldUnlocked`
+target, which calls `package.py deploy`. Keep the guard as rendered from the
+template and put mod-specific deploy logic in `package.py`.
+
 Use `--package` to build the local ZIP without installation. Use `--check` to
 also run disposable delivery checks. Both modes clear an inherited deployment
 root. Full logs stay in `artifacts/logs/build.log`. The pre-existing edit in

@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
 from zipfile import ZipFile
 
 import package as workflow
@@ -19,8 +18,7 @@ class DeliveryTests(unittest.TestCase):
         self.destination = self.mods / workflow.NAME
 
     def install(self):
-        with patch.object(workflow, "ensure_stopped"):
-            workflow.deploy(str(self.mods))
+        workflow.deploy(str(self.mods))
 
     def test_install_and_update_keep_frozen_bytes_inode_mtime_and_matching_zip(self):
         self.install()
@@ -42,11 +40,6 @@ class DeliveryTests(unittest.TestCase):
                 {n.removeprefix(workflow.NAME + "/"): archive.read(n) for n in archive.namelist()},
                 workflow.tree(self.destination),
             )
-        companion = workflow.NAME + ".BridgeTools.dll"
-        self.assertEqual(
-            (self.mods.parent / "BridgeTools" / workflow.NAME / companion).read_bytes(),
-            (workflow.ROOT / "artifacts/BridgeTools" / workflow.NAME / companion).read_bytes(),
-        )
 
     def test_differing_local_legacy_and_extra_files_survive_while_zip_uses_baseline(self):
         self.install()
@@ -89,18 +82,14 @@ class DeliveryTests(unittest.TestCase):
                 self.assertEqual(workflow.tree(self.mods.parent), before)
                 target.write_bytes(original)
 
-    def test_symlinked_destination_and_running_game_refuse_install(self):
-        if os.name != "nt":
-            target = self.mods.parent / "untouched"
-            target.mkdir()
-            self.destination.symlink_to(target, target_is_directory=True)
-            with self.assertRaisesRegex(ValueError, "symlinked mod destination"):
-                self.install()
-            self.destination.unlink()
-        with patch.object(workflow, "ensure_stopped", side_effect=ValueError("RimWorld is running")):
-            with self.assertRaisesRegex(ValueError, "RimWorld is running"):
-                workflow.deploy(str(self.mods))
-        self.assertFalse(self.destination.exists())
+    @unittest.skipIf(os.name == "nt", "needs POSIX symlinks")
+    def test_symlinked_destination_refuses_install(self):
+        target = self.mods.parent / "untouched"
+        target.mkdir()
+        self.destination.symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "symlinked mod destination"):
+            self.install()
+        self.assertEqual(list(target.iterdir()), [])
 
 
 if __name__ == "__main__":

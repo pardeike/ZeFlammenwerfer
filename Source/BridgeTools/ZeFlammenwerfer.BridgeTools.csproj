@@ -40,10 +40,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<Compile Include="..\ZeFlammenwerferBridgeTools.cs" Link="ZeFlammenwerferBridgeTools.cs" />
-	</ItemGroup>
-
-	<ItemGroup>
 		<Reference Include="ZeFlammenwerfer">
 			<HintPath>$(ZeFlammenwerferAssemblyPath)</HintPath>
 			<Private>false</Private>
@@ -51,7 +47,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.4990-unstable" GeneratePathProperty="true" />
+		<PackageReference Include="Krafs.Rimworld.Ref" Version="1.7.5021-unstable" GeneratePathProperty="true" />
 		<PackageReference Include="RimBridgeServer.Sdk" Version="2.0.0" PrivateAssets="all" ExcludeAssets="runtime" />
 		<PackageReference Include="TaskPubliciser" Version="1.0.3" />
 	</ItemGroup>

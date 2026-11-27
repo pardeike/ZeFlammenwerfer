@@ -17,10 +17,13 @@ Start here before making non-trivial changes:
 - Use `./scripts/build-quiet.sh -c Release --check` for build, package and disposable delivery checks.
 - For normal install and ZIP, set RIMWORLD_MOD_DIR to the 1.7 Mods directory and run `./scripts/build-quiet.sh -c Release`.
 - The command builds the main/companion pair, installs the pair, writes Mods/ZeFlammenwerfer.zip and verifies its baseline and 1.7 contents. The companion stays outside the ZIP.
+- Deployment follows the shared steam-mods companion template. `scripts/rimworld_deploy_guard.py` validates the Mods path, holds the deploy lock, refuses a running game and runs `_CopyToRimworldUnlocked`. That target calls `scripts/package.py deploy`. `Source/BridgeTools/ZeFlammenwerfer.BridgeTools.targets` builds the companion and copies it to `$(RIMWORLD_MOD_DIR)/../BridgeTools/ZeFlammenwerfer`.
+- Keep the guard and the targets file as rendered from the steam-mods templates. Put mod-specific deploy logic in `scripts/package.py`.
 - The command never starts or stops the game. It refuses installation while RimWorld is running.
+- Write player-facing changes to `PENDING_RELEASE_NOTES.md`.
 - Directory.Build.props owns ModVersion. The normal build syncs About/About.xml and About/Manifest.xml from it.
 - Keep 1.6/, root Defs/, Resources/, Sounds/ and Textures/ frozen. Their bytes match Workshop 3751993368 as verified by Andreas. scripts/frozen-payload.json guards those bytes and the existing preview artwork.
-- Existing complete legacy/shared payloads may differ from the public baseline. Preserve every file outside 1.7/ and the three mutable metadata files in place, including bytes, inode and mtime. Keep extra historical files and local debug symbols.
+- Existing complete legacy/shared payloads may differ from the public baseline. Preserve every file outside 1.7/ and the current files in `METADATA` of `scripts/package.py` in place, including bytes, inode and mtime. Keep extra historical files and local debug symbols.
 - Refuse incomplete legacy runtime payloads and symlinks before any install change. Historical PDB/MDB files are optional and remain outside public ZIPs.
 - Public ZIPs use the verified repository baseline plus current 1.7/metadata. Never collect legacy bytes from the installed folder. Verify installed 1.7 files against the ZIP, and verify preserved legacy file identities separately.
 - RimWorld 1.6 retains `/` plus `1.6`. RimWorld 1.7 loads only `1.7`, including its copied definitions, sounds, textures and platform bundles.
@@ -30,6 +33,7 @@ Start here before making non-trivial changes:
 - Current acceptance is a new game without errors. Andreas owns that smoke test. The older feature suites below are historical recipes, not gates for this bounded port.
 - Current shader programs live in `1.7/Defs/ShaderDefs` and `1.7/Shaders`. Keep the Unity project for prefabs, textures, meshes and audio.
 - Load the Linux bundle on Waylith so its Vulkan shaders preserve imported materials until native shader replacement. The Metal-only Mac bundle loses those materials during import.
+- The bundles keep their flat names `1.7/Resources/flamethrower-{win,linux,mac}`. They do not use the shared `Resources/{Win64,Linux,MacOS}/` layout, because every platform loads the Linux bundle. Expect the validator warnings `unity.runtime-loader` and `unity.bundle-missing`.
 - The native render probe needs at least two seconds to include smoke because the original smoke prefab has a one-second start delay.
 - `scripts/build-assetbundles.sh` now exports only into 1.7/Resources. Preserve the existing Unity editor and legacy bundles. This port copies the bundles without rebuilding them.
 - The Steam Workshop item is `3751993368`. Keep the returned id in `About/PublishedFileId.txt` and use the normal SteamWorkshopAgent update flow for future releases.
